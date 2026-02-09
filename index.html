@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Aidens Site Of Stock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+--bg:#f5f7fb;
+--panel:#ffffff;
+--text:#0f172a;
+--muted:#64748b;
+--accent:#1e40af;
+--accent-glow:#2563eb;
+--safe:#22c55e;
+--danger:#ef4444;
+--star:#ffffff;
+}
+
+[data-theme="dark"]{
+--bg:#070b1f;
+--panel:#0f172a;
+--text:#e5e7eb;
+--muted:#94a3b8;
+}
+
+*{box-sizing:border-box}
+
+body{
+margin:0;
+font-family:Inter,sans-serif;
+background:var(--bg);
+color:var(--text);
+transition:.3s;
+}
+
+#stars{
+position:fixed;
+inset:0;
+pointer-events:none;
+z-index:0;
+}
+
+.star{
+position:absolute;
+width:2px;
+height:2px;
+background:var(--star);
+border-radius:50%;
+opacity:.7;
+}
+
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:20px 32px;
+z-index:2;
+position:relative;
+}
+
+.header-left{
+display:flex;
+align-items:center;
+gap:12px;
+}
+
+.header-left img{
+width:28px;
+height:28px;
+}
+
+.container{
+max-width:720px;
+margin:auto;
+padding:40px 20px 100px;
+z-index:2;
+position:relative;
+}
+
+.game{
+background:var(--panel);
+border-radius:20px;
+padding:28px;
+box-shadow:0 20px 50px rgba(0,0,0,.15);
+text-align:center;
+position:relative;
+}
+
+.arrow{
+position:absolute;
+top:50%;
+transform:translateY(-50%);
+width:36px;
+height:64px;
+background:var(--muted);
+border-radius:12px;
+display:flex;
+justify-content:center;
+align-items:center;
+font-size:24px;
+cursor:pointer;
+user-select:none;
+}
+
+.arrow:hover{
+background:var(--accent);
+color:white;
+}
+
+.left{left:-50px}
+.right{right:-50px}
+
+.chart{
+height:150px;
+background:var(--bg);
+border-radius:12px;
+overflow:hidden;
+margin:16px 0;
+}
+
+canvas{width:100%;height:100%}
+
+.trade-area{
+display:flex;
+justify-content:center;
+gap:28px;
+margin-top:14px;
+}
+
+.trade-box{
+display:flex;
+flex-direction:column;
+gap:6px;
+position:relative;
+}
+
+.trade-main{
+width:110px;
+padding:9px;
+border:none;
+border-radius:8px;
+background:var(--accent);
+color:white;
+font-weight:600;
+cursor:pointer;
+}
+
+.trade-main:hover{
+background:var(--accent-glow);
+}
+
+.trade-sub{
+width:110px;
+padding:6px;
+border:none;
+border-radius:6px;
+font-size:12px;
+cursor:pointer;
+opacity:0;
+pointer-events:none;
+transform:translateY(-5px);
+transition:.25s;
+}
+
+.buy .trade-sub{
+background:var(--safe);
+color:white;
+}
+
+.sell .trade-sub{
+background:var(--danger);
+color:white;
+}
+
+.trade-box:hover .trade-sub{
+opacity:1;
+pointer-events:auto;
+transform:translateY(0);
+}
+
+#themeToggle{
+border:1px solid var(--muted);
+padding:7px 16px;
+border-radius:6px;
+background:var(--panel);
+color:var(--text);
+font-weight:600;
+cursor:pointer;
+transition:.2s;
+}
+
+#themeToggle:hover{
+background:var(--accent);
+color:white;
+border-color:var(--accent);
+}
+</style>
+</head>
+
+<body data-theme="light">
+
+<div id="stars"></div>
+
+<header>
+
+<div class="header-left">
+<img src="https://upload.wikimedia.org/wikipedia/commons/7/7e/Roblox_Logo_2022.svg">
+<h2>Aidens Site Of Stock</h2>
+</div>
+
+<button id="themeToggle">Light Mode</button>
+
+</header>
+
+<div class="container">
+<div class="game">
+
+<div class="arrow left" id="left">‹</div>
+<div class="arrow right" id="right">›</div>
+
+<div>
+Money: $<span id="money">1000</span>
+</div>
+
+<h3 id="stockName"></h3>
+
+<div>
+$<span id="price"></span>
+</div>
+
+<div class="chart">
+<canvas id="chart"></canvas>
+</div>
+
+<div class="trade-area">
+
+<div class="trade-box buy">
+<button class="trade-main" onclick="buy()">Buy</button>
+<button class="trade-sub" onclick="buyAll()">Buy All</button>
+</div>
+
+<div class="trade-box sell">
+<button class="trade-main" onclick="sell()">Sell</button>
+<button class="trade-sub" onclick="sellAll()">Sell All</button>
+</div>
+
+</div>
+
+<div style="margin-top:12px">
+You Own: <span id="owned">0</span>
+</div>
+
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("chart");
+const ctx=canvas.getContext("2d");
+
+canvas.width=360;
+canvas.height=150;
+
+let money=1000;
+let current=0;
+
+const MAX_PRICE=999;
+
+const stocks=[
+
+{
+name:"💻 | Aiden's Stock",
+price:50,target:50,velocity:0,owned:0,
+baseDrift:0.01,baseBoost:0.001,
+baseLuck:1.2,luck:1.2,luckTimer:0,
+history:[]
+},
+
+{
+name:"🌻 | Mr. Flower's Stock",
+price:25,target:25,velocity:0,owned:0,
+baseDrift:0.015,baseBoost:0.0015,
+baseLuck:0.9,luck:0.9,luckTimer:0,
+history:[]
+},
+
+{
+name:"🎰 | Exo's Stock",
+price:80,target:80,velocity:0,owned:0,
+baseDrift:0.03,baseBoost:0.003,
+baseLuck:1.4,luck:1.4,luckTimer:0,
+history:[]
+},
+
+{
+name:"💪| SRW's Stock",
+price:40,target:40,velocity:0,owned:0,
+baseDrift:0.02,baseBoost:0.002,
+baseLuck:1,luck:1,luckTimer:0,
+history:[]
+}
+
+];
+
+const moneyEl=document.getElementById("money");
+const nameEl=document.getElementById("stockName");
+const priceEl=document.getElementById("price");
+const ownedEl=document.getElementById("owned");
+
+function updateUI(){
+
+const s=stocks[current];
+
+moneyEl.textContent=money.toFixed(0);
+nameEl.textContent=s.name;
+priceEl.textContent=s.price.toFixed(2);
+ownedEl.textContent=s.owned;
+
+drawChart(s);
+
+}
+
+function shiftLuck(){
+
+if(Math.random()<0.01){
+
+const a=Math.floor(Math.random()*4);
+let b=Math.floor(Math.random()*4);
+
+while(a===b) b=Math.floor(Math.random()*4);
+
+const amt=0.2+Math.random()*0.3;
+
+stocks[a].luck-=amt;
+stocks[b].luck+=amt;
+
+stocks[a].luck=Math.max(.5,stocks[a].luck);
+stocks[b].luck=Math.min(2.2,stocks[b].luck);
+
+}
+
+}
+
+function updateLuck(s){
+
+s.luckTimer++;
+
+if(s.luckTimer>200){
+
+s.luck=s.baseLuck+(Math.random()-.5)*.4;
+s.luck=Math.max(.5,Math.min(2,s.luck));
+s.luckTimer=0;
+
+}
+
+}
+
+function updateTarget(s){
+
+updateLuck(s);
+
+let drift=(Math.random()-.5)*s.baseDrift*s.luck;
+
+let rarity=1-(s.price/MAX_PRICE);
+rarity=Math.max(.05,rarity);
+
+s.target+=drift*rarity;
+
+if(Math.random()<s.baseBoost*s.luck*rarity){
+s.target+=Math.random()*7*s.luck*rarity;
+}
+
+s.target=Math.max(5,Math.min(MAX_PRICE,s.target));
+
+}
+
+function smoothPrice(s){
+
+const spring=.002;
+const friction=.985;
+
+const force=(s.target-s.price)*spring;
+
+s.velocity+=force;
+s.velocity*=friction;
+
+s.price+=s.velocity;
+
+s.price=Math.max(1,Math.min(MAX_PRICE,s.price));
+
+}
+
+function loop(){
+
+shiftLuck();
+
+stocks.forEach(s=>{
+
+updateTarget(s);
+smoothPrice(s);
+
+s.history.push(s.price);
+
+if(s.history.length>220) s.history.shift();
+
+});
+
+updateUI();
+requestAnimationFrame(loop);
+
+}
+
+function drawChart(s){
+
+ctx.clearRect(0,0,360,150);
+
+if(s.history.length<2) return;
+
+const max=Math.max(...s.history);
+const min=Math.min(...s.history);
+const range=max-min||1;
+
+ctx.beginPath();
+ctx.strokeStyle="#22c55e";
+ctx.lineWidth=2.5;
+
+s.history.forEach((p,i)=>{
+
+const x=i/(s.history.length-1)*360;
+const y=150-(p-min)/range*150;
+
+if(i===0) ctx.moveTo(x,y);
+else ctx.lineTo(x,y);
+
+});
+
+ctx.stroke();
+
+}
+
+function buy(){
+
+const s=stocks[current];
+
+if(money>=s.price){
+money-=s.price;
+s.owned++;
+}
+
+}
+
+function sell(){
+
+const s=stocks[current];
+
+if(s.owned>0){
+money+=s.price;
+s.owned--;
+}
+
+}
+
+function buyAll(){
+
+const s=stocks[current];
+
+const n=Math.floor(money/s.price);
+
+money-=n*s.price;
+s.owned+=n;
+
+}
+
+function sellAll(){
+
+const s=stocks[current];
+
+money+=s.owned*s.price;
+s.owned=0;
+
+}
+
+document.getElementById("left").onclick=()=>{
+
+current--;
+if(current<0) current=3;
+
+};
+
+document.getElementById("right").onclick=()=>{
+
+current++;
+if(current>3) current=0;
+
+};
+
+const themeBtn=document.getElementById("themeToggle");
+
+function setTheme(mode){
+
+document.body.dataset.theme=mode;
+localStorage.setItem("theme",mode);
+
+themeBtn.textContent=
+mode==="dark"?"Dark Mode":"Light Mode";
+
+}
+
+setTheme(localStorage.getItem("theme")||"light");
+
+themeBtn.onclick=()=>{
+
+setTheme(
+document.body.dataset.theme==="dark"
+?"light":"dark"
+);
+
+};
+
+const stars=[];
+const data=[];
+const box=document.getElementById("stars");
+
+for(let i=0;i<70;i++){
+
+const s=document.createElement("div");
+s.className="star";
+
+let t=Math.random()*100;
+let l=Math.random()*100;
+
+s.style.top=t+"%";
+s.style.left=l+"%";
+
+box.appendChild(s);
+
+stars.push(s);
+
+data.push({
+t,l,
+dx:(Math.random()-.5)*.02,
+dy:(Math.random()-.5)*.02
+});
+
+}
+
+function animateStars(){
+
+for(let i=0;i<stars.length;i++){
+
+let d=data[i];
+
+d.t+=d.dy;
+d.l+=d.dx;
+
+if(d.t<0||d.t>100) d.dy*=-1;
+if(d.l<0||d.l>100) d.dx*=-1;
+
+stars[i].style.top=d.t+"%";
+stars[i].style.left=d.l+"%";
+
+}
+
+requestAnimationFrame(animateStars);
+
+}
+
+updateUI();
+loop();
+animateStars();
+</script>
+
+</body>
+</html>
